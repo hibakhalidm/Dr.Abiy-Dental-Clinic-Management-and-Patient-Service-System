@@ -11,9 +11,10 @@ export async function POST(request: Request, context: Context) {
     requireSameOrigin(request);
     const user = await requireUser(["PATIENT", "ADMIN"]);
     const { id } = await context.params;
-    const payment = await prisma.payment.findUnique({ where: { id }, include: { appointment: true } });
+    const payment = await prisma.payment.findUnique({ where: { id }, include: { appointment: true, invoice: true } });
     if (!payment) throw new HttpError(404, "Payment was not found.");
-    if (user.role === "PATIENT" && payment.appointment.patientId !== user.id) throw new HttpError(403, "You do not have access to this payment.");
+    if (user.role === "PATIENT" && payment.appointment?.patientId !== user.id && payment.invoice?.patientId !== user.id) throw new HttpError(403, "You do not have access to this payment.");
+    if (!["PATIENT", "CASHIER", "ADMIN"].includes(user.role)) throw new HttpError(403, "You do not have permission to initialize this payment.");
     const initialized = await initializeStoredPayment(id);
     return NextResponse.json({ checkoutUrl: initialized.checkoutUrl });
   } catch (error) {

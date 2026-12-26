@@ -8,10 +8,14 @@ import { localDateKey } from "@/lib/time";
 export async function POST(request: Request) {
   try {
     requireSameOrigin(request);
-    const staff = await requireUser(["RECEPTIONIST", "ADMIN"]);
+    const staff = await requireUser(["RECEPTIONIST", "DENTIST", "ADMIN"]);
     const body = await readJson(request);
     const doctorId = typeof body.doctorId === "string" ? body.doctorId : "";
     if (!doctorId) throw new HttpError(400, "Choose a doctor queue.");
+    if (staff.role === "DENTIST") {
+      const assigned = await prisma.doctor.findFirst({ where: { id: doctorId, userId: staff.id }, select: { id: true } });
+      if (!assigned) throw new HttpError(403, "Dentists can only advance their own queue.");
+    }
     const date = localDateKey(new Date());
     const result = await prisma.$transaction(async (tx) => {
       const inConsultation = await tx.queueEntry.findFirst({ where: { doctorId, localDate: date, status: "IN_CONSULTATION" }, orderBy: { queueNumber: "asc" } });

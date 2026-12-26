@@ -14,7 +14,7 @@ export async function PATCH(request: Request, context: Context) {
     const { id } = await context.params;
     const body = await readJson(request);
     const action = body.action;
-    const appointment = await prisma.appointment.findUnique({ where: { id }, include: { queueEntry: true, doctor: true } });
+    const appointment = await prisma.appointment.findUnique({ where: { id }, include: { queueEntry: true, doctor: true, service: true } });
     if (!appointment) throw new HttpError(404, "Appointment was not found.");
     if (user.role === "PATIENT" && appointment.patientId !== user.id) throw new HttpError(403, "You do not have access to this appointment.");
     if (user.role === "RECEPTIONIST") throw new HttpError(403, "Reception staff cannot change appointment bookings.");
@@ -47,6 +47,7 @@ export async function PATCH(request: Request, context: Context) {
         const current = await tx.appointment.findUniqueOrThrow({ where: { id } });
         const newSlot = await tx.appointmentSlot.findUnique({ where: { id: slotId }, include: { doctor: { include: { department: true } } } });
         if (!newSlot || newSlot.doctorId !== current.doctorId || !newSlot.doctor.active || !newSlot.doctor.department.active || newSlot.startsAt <= new Date()) throw new HttpError(400, "Choose an available time with the same doctor.");
+        if (newSlot.endsAt.getTime() - newSlot.startsAt.getTime() < appointment.service.durationMinutes * 60_000) throw new HttpError(400, "Choose a time long enough for this service.");
         const reservation = await tx.appointmentSlot.updateMany({ where: { id: slotId, bookedCount: { lt: newSlot.capacity } }, data: { bookedCount: { increment: 1 } } });
         if (!reservation.count) throw new HttpError(409, "That appointment time has just been booked.");
         await tx.appointmentSlot.updateMany({ where: { id: current.slotId, bookedCount: { gt: 0 } }, data: { bookedCount: { decrement: 1 } } });

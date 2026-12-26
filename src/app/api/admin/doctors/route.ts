@@ -21,10 +21,14 @@ export async function POST(request: Request) {
     const firstName = typeof body.firstName === "string" ? body.firstName.trim() : "";
     const lastName = typeof body.lastName === "string" ? body.lastName.trim() : "";
     const specialty = typeof body.specialty === "string" ? body.specialty.trim() : "";
+    const phone = typeof body.phone === "string" ? body.phone.trim().replace(/[\s-]/g, "") : "";
+    const imageUrl = typeof body.imageUrl === "string" ? body.imageUrl.trim() : "";
     const departmentId = typeof body.departmentId === "string" ? body.departmentId : "";
     const feeInBirr = Number(body.feeInBirr || 0);
     if (firstName.length < 2 || lastName.length < 2 || specialty.length < 2 || !departmentId || !Number.isFinite(feeInBirr) || feeInBirr < 0 || feeInBirr > 100_000) throw new HttpError(400, "Enter valid doctor details and a fee in birr.");
-    const doctor = await prisma.doctor.create({ data: { firstName, lastName, specialty, departmentId, consultationFeeCents: Math.round(feeInBirr * 100), bio: typeof body.bio === "string" ? body.bio.trim().slice(0, 500) : "", demoRecord: false } });
+    if (phone && !/^\+?[0-9]{9,16}$/.test(phone)) throw new HttpError(400, "Enter a valid dentist phone number.");
+    if (imageUrl && !/^https:\/\//i.test(imageUrl)) throw new HttpError(400, "Profile images must use an HTTPS URL.");
+    const doctor = await prisma.doctor.create({ data: { firstName, lastName, specialty, departmentId, phone: phone || null, imageUrl: imageUrl || null, consultationFeeCents: Math.round(feeInBirr * 100), bio: typeof body.bio === "string" ? body.bio.trim().slice(0, 500) : "", demoRecord: false } });
     await prisma.auditLog.create({ data: { actorId: admin.id, action: "doctor.created", targetType: "Doctor", targetId: doctor.id } });
     return NextResponse.json({ doctor }, { status: 201 });
   } catch (error) {

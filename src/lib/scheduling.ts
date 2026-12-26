@@ -16,7 +16,7 @@ export function dateIsBookable(dateKey: string, now = new Date()) {
   return start >= today && start <= lastDay;
 }
 
-export async function ensureSlotsForDate(doctorId: string, dateKey: string) {
+export async function ensureSlotsForDate(doctorId: string, dateKey: string, requiredMinutes = 0) {
   if (!dateIsBookable(dateKey)) throw new HttpError(400, "Choose a date within the next 60 days.");
   const doctor = await prisma.doctor.findUnique({ where: { id: doctorId }, select: { active: true, department: { select: { active: true } } } });
   if (!doctor?.active || !doctor.department.active) return [];
@@ -48,11 +48,11 @@ export async function ensureSlotsForDate(doctorId: string, dateKey: string) {
   const nextDay = new Date(startsAfter.getTime() + 86_400_000);
   const slots = await prisma.appointmentSlot.findMany({
     where: { doctorId, startsAt: { gte: startsAfter, lt: nextDay } },
-    include: { appointments: { where: { OR: [{ status: "CONFIRMED" }, { status: "PENDING_PAYMENT", reservationExpiresAt: { gt: new Date() } }] }, select: { id: true } } },
+    include: { appointments: { where: { OR: [{ status: "PENDING" }, { status: "CONFIRMED" }, { status: "PENDING_PAYMENT", reservationExpiresAt: { gt: new Date() } }] }, select: { id: true } } },
     orderBy: { startsAt: "asc" },
   });
   const generatedTimes = new Set(data.map((slot) => slot.startsAt.getTime()));
-  return slots.filter((slot) => generatedTimes.has(slot.startsAt.getTime())).map((slot) => ({
+  return slots.filter((slot) => generatedTimes.has(slot.startsAt.getTime()) && (slot.endsAt.getTime() - slot.startsAt.getTime()) >= requiredMinutes * 60_000).map((slot) => ({
     id: slot.id,
     startsAt: slot.startsAt,
     endsAt: slot.endsAt,

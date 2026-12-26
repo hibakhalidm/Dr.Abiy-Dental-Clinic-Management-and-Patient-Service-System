@@ -1,5 +1,5 @@
 {
-  "name": "yekatit-12-appointment-queue",
+  "name": "dr-abiy-dental-clinic",
   "version": "1.0.0",
   "private": true,
   "scripts": {
@@ -12,6 +12,12 @@
     "db:deploy": "prisma migrate deploy",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
+    "setup:env": "node scripts/local-postgres.mjs env",
+    "pg:start": "node scripts/local-postgres.mjs start",
+    "pg:stop": "node scripts/local-postgres.mjs stop",
+    "pg:status": "node scripts/local-postgres.mjs status",
+    "chapa:configure": "node scripts/configure-chapa.mjs",
+    "chapa:check": "node --env-file=.env scripts/check-chapa.mjs",
     "test": "vitest run"
   },
   "dependencies": {

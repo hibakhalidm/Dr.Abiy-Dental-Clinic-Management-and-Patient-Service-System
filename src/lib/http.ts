@@ -26,8 +26,18 @@ export function requireSameOrigin(request: Request) {
   const fetchSite = request.headers.get("sec-fetch-site");
   if (fetchSite === "cross-site") throw new HttpError(403, "Cross-site requests are not accepted.");
   const origin = request.headers.get("origin");
-  if (origin && new URL(origin).origin !== new URL(request.url).origin) {
-    throw new HttpError(403, "Request origin was not accepted.");
+  if (origin) {
+    let supplied: string;
+    let configured: string | undefined;
+    try {
+      supplied = new URL(origin).origin;
+      configured = process.env.APP_URL ? new URL(process.env.APP_URL).origin : undefined;
+    } catch {
+      throw new HttpError(403, "Request origin was not accepted.");
+    }
+    if (supplied !== new URL(request.url).origin && supplied !== configured) {
+      throw new HttpError(403, "Request origin was not accepted.");
+    }
   }
 }
 

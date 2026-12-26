@@ -1,109 +1,140 @@
-# Yekatit 12 Hospital Appointment & Queue Management
+# Dr. Abiy Dental Clinic Management and Patient Service System
 
-A responsive outpatient appointment and queue application built for the Yekatit 12 Hospital assignment proposal. It includes patient, reception, and administrator portals, PostgreSQL migrations, role-aware APIs, and an optional Chapa hosted checkout integration.
-
-All seeded doctors and demo accounts are clearly marked as demonstration data. Appointment fees start disabled. No Chapa credentials or production payment claims are included.
+A working Next.js and PostgreSQL application for the Addis Ababa University BAIS web development project. It provides public clinic information and separate patient, reception, dentist, cashier, and administrator workflows. Demonstration identities, services, schedules, and prices are fictional; the app does not publish clinic contact details until an administrator enters and verifies them.
 
 ## Features
 
-- Patient registration, email or phone sign-in, profile editing, booking history, appointment cancellation, and same-doctor rescheduling.
-- Department and doctor directory with slots generated from weekly shift schedules in `Africa/Addis_Ababa`.
-- Transactional slot capacity updates and database uniqueness constraints to prevent duplicate bookings.
-- Reception check-in, daily patient search, queue calling, consultation start, and completion.
-- Staff-created walk-in appointment records for an available same-day slot, with optional phone lookup against an existing patient record.
-- Patient queue number, number ahead, current queue number, and an estimated wait. The patient queue view refreshes every 15 seconds and shows queue numbers only.
-- Administrator tools for departments, doctors, fees, schedules, staff roles, accounts, appointments, payment records, and date range reports.
-- In-app appointment and queue notifications, database audit logs, protected sessions, basic sign-in rate limits, and role checks on server APIs.
-- Chapa v2 hosted checkout, idempotent initialization, server-side payment verification, and signed webhook verification. This is active only after the hospital configures a key and enables fees.
+- Patient registration, login, profile editing, password reset, appointment requests, cancellation, and rescheduling.
+- Service and dentist directories, weekly dentist schedules, appointment slots, and capacity-safe booking in `Africa/Addis_Ababa`.
+- Reception review of appointment requests, walk-in registration, check-in, queue controls, and authorized rescheduling.
+- Dentist appointment list and private dental visit notes, with an explicit control for sharing a record with its patient.
+- Cashier invoices with multiple service lines, partial or full cash/bank payments, Chapa checkout links, outstanding balances, payment history, and printable receipts.
+- Administrator controls for patient and staff accounts, dentists, schedules, service names and prices, public clinic details, payment settings, reports, feedback, and audit history.
+- English and Amharic interface switcher. The language choice is saved in the current browser.
+- In-app appointment, payment, and queue notices. Email can be enabled for password reset; SMS is not wired up.
 
-## Run locally
+## Local setup
 
-Requirements: Node.js 20.9 or newer, npm, and PostgreSQL 16 or newer. Docker Desktop or Docker Engine is optional for the database container.
+Requirements: Node.js 20.9 or newer, npm, and either PostgreSQL 16 or Docker Desktop.
 
-1. Install dependencies:
+### Option A: Local PostgreSQL
 
-   ```bash
-   npm install
-   ```
+    npm ci
+    npm run setup:env
+    npm run pg:start
+    npm run db:generate
+    npm run db:deploy
+    npm run db:seed
+    npm run dev
 
-2. Create the environment file and update server settings as needed:
+The setup command creates a private .env with a random database password if one does not exist. The PostgreSQL helper creates a dedicated data directory under .local, starts it on 127.0.0.1:5432, and creates drabiy_dental. It requires initdb, pg_ctl, psql, and createdb on PATH. If needed, set PG_BIN to the PostgreSQL bin directory when running the helper. Use npm run pg:status or npm run pg:stop to check or stop this instance.
 
-   ```bash
-   cp .env.example .env
-   ```
+Visit [http://localhost:3000](http://localhost:3000).
 
-3. Start PostgreSQL. With Docker:
+### Option B: Docker Desktop
 
-   ```bash
-   docker compose up -d db
-   ```
+Install [Docker Desktop for Mac](https://docs.docker.com/desktop/setup/install/mac-install/), start it, and wait for the engine to be ready. Stop the local development app first if it is using port 3000. Then:
 
-   The default local database URL in `.env.example` matches this container. If PostgreSQL is installed directly, create a database named `yekatit12` and set `DATABASE_URL` to its connection string.
+    npm ci
+    npm run setup:env
+    npm run pg:stop
+    docker compose up -d --build --wait
+    docker compose exec app npm run db:seed
+    docker compose ps
 
-4. Apply the checked-in migration and seed demo records:
+Compose starts PostgreSQL, applies migrations, and runs the app at [http://localhost:3000](http://localhost:3000). Its database is in a separate Docker volume; native PostgreSQL data is not copied into it. Seeding is for fictional local demos only. To stop containers while keeping the database, run docker compose down. Do not add -v unless you intend to delete the Docker database.
 
-   ```bash
-   npm run db:deploy
-   npm run db:seed
-   ```
+### Connect Chapa test checkout
 
-5. Start the app:
+1. Obtain a v2 test **private** key from your Chapa business dashboard. See [Chapa test and live keys](https://docs.chapa.global/docs/v2/integrations/test-live-mode).
+2. In your own terminal, run npm run chapa:configure. Enter the key and, if available, the webhook signing secret at the hidden prompts. The script writes them to the ignored .env file. Do not paste keys into chat or commit them.
+3. Provide a publicly reachable HTTPS origin when prompted for the app URL. For a local setup, this requires a controlled HTTPS tunnel or a staging deployment. Protect the app with access control; do not expose the seeded demo accounts publicly. Chapa cannot call localhost.
+4. Configure a Chapa payment webhook at https://YOUR-APP/api/webhooks/chapa using the Chapa Signature authentication option and the same signing secret. See [webhook authentication](https://docs.chapa.global/docs/v2/integrations/webhooks).
+5. Run npm run chapa:check to verify the key can retrieve enabled payment methods. Restart the app after changing .env. With Docker, run docker compose up -d --force-recreate app to reload its environment.
+6. Sign in as the cashier, create a fictional invoice, and choose Pay link. Complete the simulated checkout and verify the invoice and receipt. Appointment fees remain off until an administrator enables them in Settings; enabling them makes new bookings require payment.
 
-   ```bash
-   npm run dev
-   ```
+The [hosted checkout](https://docs.chapa.global/docs/v2/integrations/accept-payment) and [verification](https://docs.chapa.global/docs/v2/integrations/verify-payment) APIs require matching test or live credentials. Use test mode for coursework. Live payments require the clinic’s approved merchant account and separate production configuration.
 
-   Open [http://localhost:3000](http://localhost:3000).
+Seeded local accounts all use `DrAbiyDemo!2026`:
 
-Demo accounts (seeded by `npm run db:seed`):
+| Role | Email |
+| --- | --- |
+| Patient | `patient@drabiy.demo` |
+| Receptionist | `reception@drabiy.demo` |
+| Dentist | `dentist@drabiy.demo` |
+| Cashier | `cashier@drabiy.demo` |
+| Administrator | `admin@drabiy.demo` |
 
-| Role | Email | Password |
+These credentials are for a local coursework demonstration. Do not expose a seeded instance publicly. The seed deactivates legacy Yekatit demo accounts, doctors, and departments from the original repository.
+
+## Demonstration data and clinic setup
+
+Seeded dental services and prices are marked as demonstration data. They are not confirmed offerings or fees of Dr. Abiy Dental Clinic. In the administrator portal, edit the English or Amharic service name and description, price, and duration to replace demo values. Editing a service or dentist profile removes its demo label. Deactivate a service or dentist to remove it from booking and public directories.
+
+Clinic phone, address, and hours are initially blank. An administrator can enter the verified values and mark them for public display. Do not enter real patient information into an unprotected coursework instance.
+
+## Payment workflow
+
+Online appointment fees are disabled by default. If the clinic authorizes fees and supplies a Chapa server key, an administrator can enable fees. The server then creates a 15-minute appointment hold, invoice, and payment attempt from the configured service price. Otherwise, patient appointment requests go to reception for review without online payment.
+
+Cashiers can create invoices for patients or appointments, add multiple services, record partial or full cash and approved bank payments, and create hosted Chapa links. The cashier can copy or open the provider URL and share it through a clinic-approved method. No email or SMS payment-link delivery is configured.
+
+The Chapa adapter follows the current [v2 hosted checkout documentation](https://docs.chapa.global/docs/v2/integrations/accept-payment). It sends integer cents (`10000` is ETB 100), a unique idempotency key, ETB amount, customer details, merchant reference, and return URL. The returned checkout URL is stored and used directly. After a redirect or signed webhook, the server calls the [payment verification API](https://docs.chapa.global/docs/v2/integrations/verify-payment) and checks status, reference, amount, and currency. Webhooks are checked against HMAC-SHA256 of the exact raw body using `x-chapa-signature`, then deduplicated by body hash. The redirect alone never marks an invoice paid.
+
+Chapa requires a merchant account and appropriate server credentials. Keep all keys on the server. Set a public HTTPS `APP_URL` for provider callbacks and returns. Actual enabled methods and currency limits depend on the merchant account; query Chapa’s [payment methods API](https://docs.chapa.global/docs/v2/integrations/payment-methods) and confirm them before enabling customer payments. No production transaction has been made from this workspace.
+
+| Provider researched | Current documented capability | Sandbox and onboarding | App status |
+| --- | --- | --- | --- |
+| Chapa | Hosted checkout returns a provider checkout URL; the docs show ETB and Telebirr as a hosted method example. Methods and limits are merchant-specific. | Test and live keys are separate. Production requires the clinic’s merchant approval and valid credentials. | Integrated as the only configured online provider. |
+| SantimPay | `initiate-payment` returns a hosted checkout; its merchant API also documents direct wallet/bank payment. The developer site lists Telebirr, CBE Birr, M-PESA, banks, and card options; each live business must confirm enabled methods. | Public sandbox says no real money moves. Live access follows a merchant go-live approval. | Researched; not integrated. |
+| ArifPay | Docs describe hosted C2B checkout, direct payment, and transaction verification. Its sandbox lists CBE Birr, Telebirr, M-PESA, and other rails for testing. | Developer account and sandbox API key are documented; confirm live credentials and method availability with ArifPay. | Researched; not integrated. |
+
+Sources: [Chapa hosted checkout](https://docs.chapa.global/docs/v2/integrations/accept-payment), [Chapa webhooks](https://docs.chapa.global/docs/v2/integrations/webhooks), [SantimPay developer API](https://santimpay.com/developers), [SantimPay going live](https://santimpay.com/docs/gateway/going-live.html), [ArifPay overview](https://developer.arifpay.net/docs/overview), [ArifPay sandbox](https://developer.arifpay.net/sandbox).
+
+## Notifications
+
+Appointment, queue, and payment events create in-app notifications. Password reset links can be emailed with Resend when `RESEND_API_KEY` and a verified `RESEND_FROM_EMAIL` are configured. Resend currently lists a free plan with 3,000 transactional emails per month and a 100-per-day limit; it does not publish an Ethiopia-specific delivery guarantee. See [Resend pricing](https://resend.com/pricing) and test delivery with an address and domain the clinic controls.
+
+Ethio telecom’s developer portal documents SMS, USSD, voice, and telebirr APIs, including sandbox credentials, but public pages do not establish a universal free live-SMS allowance or price for this application. Confirm entitlement and commercial terms with Ethio telecom through its [API developer portal](https://devportal.ethiotelecom.et/devportal/) or customer service 994 before adding SMS. No SMS provider has been purchased or configured.
+
+## Database
+
+The Prisma schema is [prisma/schema.prisma](prisma/schema.prisma). The migrations preserve the proposal’s Patient–Dentist–Service–Schedule–Appointment–Payment–Queue relationships while adding accounts, permissions, visit records, invoices, multiple invoice payments, notifications, feedback, reset tokens, and audit logs. See [docs/DATABASE_SCHEMA.md](docs/DATABASE_SCHEMA.md) for the ER diagram and integrity rules.
+
+Appointment slots are created from recurring weekday schedules and stored in Addis Ababa time. Booking and staff rescheduling use serializable transactions, conditional slot capacity updates, and unique constraints. Cancelled bookings release capacity. Patient routes restrict records to the signed-in patient; dental visit records are visible to patients only after the dentist marks them shareable. Reception and cashier APIs do not return clinical notes.
+
+## Free and student hosting options
+
+Checked on 25 December 2026. A local demo with PostgreSQL in Docker costs nothing beyond the computer and internet connection. No hosted account, domain, or Git remote was supplied, and nothing has been deployed.
+
+| Option | Published price or offer | Constraints and fit for this project |
 | --- | --- | --- |
-| Patient | `patient@yekatit12.demo` | `Yekatit12Demo!2026` |
-| Receptionist | `reception@yekatit12.demo` | `Yekatit12Demo!2026` |
-| Administrator | `admin@yekatit12.demo` | `Yekatit12Demo!2026` |
+| Local PostgreSQL + app | $0 in service fees. | Best for coursework and fictional records. No public URL; the computer must stay on. |
+| Vercel Hobby | $0. | Hosts Next.js and server functions within monthly usage caps. The plan is limited to personal, non-commercial use; this school demo fits that description. Exceeding a Hobby cap generally pauses that feature until its reset rather than letting you buy extra usage. PostgreSQL must be provisioned separately. No Ethiopia-specific availability or card rule is established by the cited public plan page. [Plan and limits](https://vercel.com/docs/plans/hobby), [Hobby terms and pricing](https://vercel.com/pricing). |
+| Azure for Students | $100 Azure credit for 12 months plus eligible free services, currently advertised with no card required. Microsoft’s adult offer requires age 18+, full-time enrollment at an accredited degree-granting institution, and academic verification. | A temporary demo option if the account and service region are accepted from Ethiopia. Microsoft’s public eligibility page does not guarantee Ethiopia-specific signup or region availability. Credit exhaustion or expiry decommissions deployed resources unless the student renews while eligible or upgrades. [Eligibility](https://learn.microsoft.com/en-us/azure/education-hub/access-education-hub), [expiry and renewal](https://learn.microsoft.com/en-us/azure/education-hub/faq), [Student Pack offer](https://education.github.com/pack). |
+| Render Free | $0 free service types; paid service compute starts at $7/month on its current price page. | Free web services are restricted and can sleep; filesystem changes do not persist. Free PostgreSQL is limited to 1 GB and expires 30 days after creation, with 14 days to upgrade before deletion. Use for short-lived previews only, not as the sole copy of patient data. [Free limits](https://render.com/docs/free), [pricing](https://render.com/pricing). |
+| GitHub | GitHub Free source hosting is $0; Student Pack adds partner offers after academic verification. | Useful for source control, not a PostgreSQL-backed Next.js host by itself. Pack terms are per partner and do not guarantee an Ethiopia-specific offer. [Student Pack](https://education.github.com/pack), [GitHub plans](https://docs.github.com/en/get-started/learning-about-github/githubs-plans). |
 
-These shared demo credentials are for local coursework demonstrations only. Change or remove them before exposing an instance beyond a trusted demo environment.
-
-## Chapa setup
-
-The integration follows the [Chapa v2 hosted checkout](https://docs.chapa.global/docs/v2/integrations/accept-payment) flow. Checkout initialization happens on the server with a private key, returns Chapa’s hosted URL, and uses ETB in integer cents. A return from checkout is treated only as a signal. The server calls Chapa’s [verification endpoint](https://docs.chapa.global/docs/v2/integrations/verify-payment) and checks payment status, amount, currency, and merchant reference before it marks the appointment paid.
-
-1. Create or access the hospital’s Chapa merchant account and obtain a **test-mode private key**. The project does not contain invented credentials. Follow Chapa’s current merchant onboarding and production activation requirements directly with Chapa.
-2. Set `CHAPA_SECRET_KEY` in the server environment. Keep it out of browser code and source control. `CHAPA_BASE_URL` defaults to `https://api.chapa.global`.
-3. Set `APP_URL` to the app’s public origin. `CHAPA_RETURN_URL` defaults to `/payment/return`; the app adds the payment reference to it.
-4. In Chapa, configure a payment webhook with **Chapa Signature** authentication at `https://your-host/api/webhooks/chapa` and place its webhook secret in `CHAPA_WEBHOOK_SECRET`. The endpoint validates the exact raw request bytes with HMAC-SHA256 and deduplicates repeated deliveries.
-5. In the administrator portal, configure a fee in ETB for each doctor and enable appointment fees. The setting cannot be enabled when the server has no Chapa private key. The system rejects fees below the provider’s minimum amount.
-6. Test using Chapa test credentials before any production activation. Do not use live credentials for classroom testing.
-
-The v2 webhook documentation says to verify authenticated notifications with the payment verification API before fulfillment; this app does so. It does not accept success query parameters as proof of payment. It never collects card numbers, PINs, OTPs, or wallet passwords.
-
-Cancelled or expired paid bookings are not automatically refunded. A late verified payment is recorded and flagged to the patient to contact reception; hospital staff must reconcile refunds under the hospital’s payment policy. Payment method availability and merchant approval depend on the hospital’s Chapa account. A working production gateway cannot be claimed until the hospital supplies valid credentials and completes provider activation.
+A $0 student or hobby tier is suitable only for a fictional class demonstration. Do not store actual dental records there without the clinic’s security, access, backup, privacy, and legal requirements being reviewed. Payment processing fees are separate from hosting.
 
 ## Environment variables
 
 | Variable | Purpose |
 | --- | --- |
-| `DATABASE_URL` | PostgreSQL connection string. |
-| `APP_URL` | Public origin used for the provider return URL. |
-| `CHAPA_SECRET_KEY` | Server-only Chapa test or live private key. |
-| `CHAPA_BASE_URL` | Chapa API host; defaults to the official v2 host. |
-| `CHAPA_RETURN_URL` | Optional return path or URL; defaults to `/payment/return`. |
-| `CHAPA_WEBHOOK_SECRET` | Secret used to validate the `x-chapa-signature` HMAC header. |
-| `APPOINTMENT_FEES_ENABLED` | Optional seed-time initial setting. Fees are false by default and can be changed by an administrator after the key is configured. |
+| `POSTGRES_PASSWORD` | Local PostgreSQL and Docker database password; use a random hex value. |
+| `DATABASE_URL` | PostgreSQL connection string for the app running on the host. Compose overrides the host to `db`. |
+| `APP_URL` | Public app origin used to build payment return and reset links. |
+| `CHAPA_SECRET_KEY` | Server-only Chapa private key. Keep blank until a merchant account is configured. |
+| `CHAPA_BASE_URL` | Chapa API host; defaults to `https://api.chapa.global`. |
+| `CHAPA_RETURN_URL` | Optional return path; defaults to `/payment/return`. |
+| `CHAPA_WEBHOOK_SECRET` | HMAC secret for the Chapa webhook signature. |
+| `APPOINTMENT_FEES_ENABLED` | Optional seed-time setting. Defaults to false and cannot be enabled in the UI without a Chapa key. |
+| `RESEND_API_KEY` | Optional server-only Resend API key for password reset email. |
+| `RESEND_FROM_EMAIL` | Sender on a domain verified with Resend. |
 
-Never commit `.env` files or merchant keys.
+Never commit `.env` or payment/email credentials.
 
-## Database model
-
-The schema is in [prisma/schema.prisma](prisma/schema.prisma), with a PostgreSQL migration in `prisma/migrations/`. It includes users, patient/staff profiles, sessions, departments, doctors, weekly schedules, generated appointment slots, appointments, payments, payment events, queue entries, notifications, system settings, and audit logs.
-
-- Appointments point to a specific generated slot. `doctorId + startsAt` has a unique constraint; historical cancellations do not block the same patient from rebooking a released slot.
-- A transaction increments the slot’s booked count only if capacity remains, then creates the appointment. Cancellation and expired payment holds release that count.
-- Appointment timestamps are stored as PostgreSQL timestamps and interpreted in `Africa/Addis_Ababa` for schedules and queue dates. The date selector uses Gregorian dates and also shows the corresponding Ethiopian calendar date.
-- Queue numbers are unique per doctor and Addis Ababa local date. Patient responses expose queue numbers and status, never another patient’s identity.
-
-## Testing and checks
+## Checks
 
 ```bash
 npm run typecheck
@@ -111,43 +142,10 @@ npm test
 npm run build
 ```
 
-The unit tests cover Addis Ababa time conversion, date validity and booking windows, slot capacity, Chapa reference/amount/currency matching, and webhook HMAC validation. Database-backed HTTP checks against a temporary PostgreSQL instance covered patient registration and email/phone sign-in, concurrent booking of one slot (one request succeeded and the other was rejected), cancellation and rebooking, rescheduling, reception check-in and queue transitions, walk-in registration and absent status, role-restricted routes, and fee enablement without a configured Chapa key.
+The existing unit suite covers date/time rules, booking windows and capacity logic, Chapa reference/amount/currency matching, and webhook signature validation. Run the local setup or Docker instructions above to apply migrations and seed fictional records. Use npm run chapa:check after configuring a test key; a real checkout also requires a reachable HTTPS return URL and webhook.
 
-The following checks still need external provider or device access: Chapa sandbox checkout, payment success/failure callbacks, repeated real webhook delivery, and manual review on mobile devices. Those flows need a Chapa test key and a publicly reachable webhook URL; no payment success was simulated.
+## Deployment preparation
 
-## Prepare a deployment
+For a host and PostgreSQL instance you control, set private environment variables, use `npm ci`, run `npm run db:deploy`, build with `npm run build`, then start with `npm run start` behind HTTPS. Do not run `npm run db:seed` on a real clinic database. Arrange backups, staff access controls, monitoring, and an approved patient-record policy before using real patient information.
 
-The app runs as a standard Node.js service backed by PostgreSQL. For a server or hosting account you control:
-
-1. Provision PostgreSQL 16+, then set `DATABASE_URL` to its private connection string.
-2. Set a stable HTTPS `APP_URL`. Store database and Chapa credentials in the host's secret manager, never in the repository or a browser environment.
-3. Install with `npm ci`, then run `npm run db:deploy` and `npm run build`.
-4. Start the app with `npm run start` behind the host's HTTPS termination. Keep the database off the public internet, restrict it to the app, and configure backups before accepting real patient records.
-5. Do not run the demo seed command in a production database. Replace demo accounts and establish a staff account recovery process first.
-
-No hosting account, domain, or GitHub remote was supplied, so this workspace is prepared for deployment but has not been published or provisioned. For an optional student-hosted demo, the GitHub Student Developer Pack currently lists Azure credit and selected free services. Microsoft says the adult offer requires full-time enrollment at an accredited degree-granting institution, academic verification, and no card at signup; verify local signup and service-region availability from Ethiopia. Credit and free-service quotas are limited, and Azure disables/cancels the subscription when credit is exhausted or the 12-month period ends unless it is renewed or upgraded. Treat this as temporary demo capacity, not a production commitment. [Pack offers](https://education.github.com/pack), [Azure eligibility and offer terms](https://learn.microsoft.com/en-us/azure/education-hub/access-education-hub), [Azure expiry behavior](https://learn.microsoft.com/en-us/azure/cost-management-billing/manage/azurestudents-subscription-disabled).
-
-## Budget and GitHub Student Developer Pack
-
-For local development, this project uses open-source packages and PostgreSQL. The checked-in Docker Compose file runs PostgreSQL locally, so the coursework demo does not require a paid database or hosting service.
-
-The [GitHub Student Developer Pack](https://education.github.com/pack) review below was checked on 24 December 2026. It is an optional source of student benefits, not a required runtime dependency. GitHub says its Pack benefits are for verified students and partner terms can differ or change. The page currently lists free GitHub Pro for students and an Azure offer with $100 credit and access to free Azure services for eligible students.
-
-| Option | Student eligibility | Ethiopia and card notes | Limits and overage behavior |
-| --- | --- | --- | --- |
-| GitHub Free for source control | No student eligibility required for a basic account; GitHub Education verification is needed for student-only Pro benefits. | GitHub’s public Pack page does not list Ethiopia-specific restrictions. Check the Education portal for student benefits. A card is not needed for basic GitHub Free. | Personal Free accounts can use unlimited public repositories and unlimited private repositories with some feature limits. This project needs Git hosting only and does not enable Actions. Standard Actions runners are free on public repositories; private runner and storage quotas apply, and extra metered use may be billed if a payment method is on file. With no valid payment method, metered usage is blocked at the quota. [GitHub plan details](https://docs.github.com/en/get-started/learning-about-github/githubs-plans), [Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions). |
-| Azure for Students, optional demo hosting | Microsoft currently requires age 18+, full-time attendance at an accredited degree-granting higher-education institution, and academic-status verification. | Microsoft’s offer states no credit card is required. Its public eligibility page does not provide an Ethiopia-specific availability guarantee; confirm signup and required service regions from Ethiopia. | Microsoft documents $100 credit for 12 months and select free service quantities. Credit exhaustion or expiry disables/cancels the student subscription and deployed resources; continuing requires renewal if eligible or an explicit pay-as-you-go upgrade. Treat this as temporary classroom capacity, not a permanently free production host. |
-| Student Pack partner domain offers | Verified GitHub Education student plus the partner’s own account terms. | Partner availability, card checks, renewal prices, and Ethiopia restrictions can vary; check the offer at redemption. This app does not depend on a domain offer. | A promotional free term may end; verify renewal and expiry before claiming an offer. |
-
-The Student Pack is not a promise that every service is available in Ethiopia or remains free. No hosting service is purchased or provisioned by this repository. Chapa payment processing charges are separate from hosting costs and are not included in any claim that the local demo is free.
-
-## Production hardening checklist
-
-- Use a managed or secured PostgreSQL deployment, TLS, unpredictable session tokens, and encrypted backups.
-- Replace demo seed data and demo passwords. Keep patient data out of demo screenshots and test fixtures.
-- Move rate limiting to a shared store when using multiple app instances; the included limiter is process-local.
-- Confirm hospital policy for appointment fees, cancellations, refunds, patient identity, and staff access before enabling production use.
-- Configure Chapa live credentials, production webhook, merchant approval, and monitoring only after the hospital authorizes it.
-- Add a verified staff sign-in and account recovery process before using real patient accounts.
-
-This project is an assignment-ready demonstration and is not a certified clinical records system.
+This project is an academic management-system demonstration. It does not diagnose conditions or prescribe treatment.

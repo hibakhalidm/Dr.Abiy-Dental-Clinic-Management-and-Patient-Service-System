@@ -7,7 +7,7 @@ function apiBase() {
 
 function secretKey() {
   const key = process.env.CHAPA_SECRET_KEY;
-  if (!key) throw new HttpError(503, "Appointment fees are not available until the hospital configures its Chapa merchant key.");
+  if (!key) throw new HttpError(503, "Appointment fees are unavailable until the clinic configures its Chapa merchant key.");
   return key;
 }
 
@@ -43,18 +43,21 @@ export const chapaProvider: PaymentProvider = {
           ...(input.customer.phoneNumber ? { phone_number: input.customer.phoneNumber.replace(/^\+/, "") } : {}),
         },
         return_url: input.returnUrl,
-        meta: { description: input.description, system: "yekatit12-appointments" },
-        customization: { title: "Yekatit 12 Hospital", description: input.description },
+        meta: { description: input.description, system: "dr-abiy-dental-clinic" },
+        customization: { title: "Dr. Abiy Dental Clinic", description: input.description },
       }),
       cache: "no-store",
     });
     const body = await readProviderResponse(response);
     const data = body.data as Record<string, unknown> | undefined;
     const checkoutUrl = data?.checkout_url;
-    if (typeof checkoutUrl !== "string" || !checkoutUrl.startsWith("https://")) {
+    if (typeof checkoutUrl !== "string") {
       throw new HttpError(502, "Chapa did not return a valid hosted checkout URL.");
     }
-    const providerReference = new URL(checkoutUrl).pathname.split("/").filter(Boolean).at(-1) ?? null;
+    let checkout: URL;
+    try { checkout = new URL(checkoutUrl); } catch { throw new HttpError(502, "Chapa did not return a valid hosted checkout URL."); }
+    if (checkout.protocol !== "https:" || checkout.hostname !== "checkout.chapa.global") throw new HttpError(502, "Chapa did not return a valid hosted checkout URL.");
+    const providerReference = checkout.pathname.split("/").filter(Boolean).at(-1) ?? null;
     return { checkoutUrl, providerReference };
   },
   async verifyPayment(reference: string) {

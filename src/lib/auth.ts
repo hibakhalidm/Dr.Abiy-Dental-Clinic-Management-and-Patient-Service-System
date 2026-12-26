@@ -6,7 +6,9 @@ import type { Role } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { HttpError } from "@/lib/http";
 
-export const SESSION_COOKIE = "yk12_session";
+export { dashboardPath } from "@/lib/roles";
+
+export const SESSION_COOKIE = "drabiy_session";
 const SESSION_DAYS = 30;
 
 export type SessionUser = {

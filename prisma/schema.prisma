@@ -29,6 +29,7 @@ enum PaymentStatus {
   NOT_REQUIRED
   PENDING
   PAID
+  PARTIALLY_PAID
   FAILED
   CANCELLED
   REFUNDED
@@ -60,11 +61,14 @@ model User {
   role         Role            @default(PATIENT)
   active       Boolean         @default(true)
   patient      PatientProfile?
+  dentist      Doctor?         @relation("DentistAccount")
   staff        StaffProfile?
   sessions     Session[]
+  passwordResetTokens PasswordResetToken[]
   appointments Appointment[]   @relation("PatientAppointments")
   notifications Notification[]
   auditLogs    AuditLog[]      @relation("AuditActor")
+  patientDentalVisits DentalVisit[] @relation("DentalVisitPatient")
   dentalVisits DentalVisit[]   @relation("DentalVisitCreator")
   feedback     Feedback[]
   invoices     Invoice[]       @relation("InvoicePatient")
@@ -111,6 +115,18 @@ model Session {
   @@index([userId, expiresAt])
 }
 
+model PasswordResetToken {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime @default(now())
+
+  @@index([userId, expiresAt])
+}
+
 model Department {
   id          String   @id @default(cuid())
   name        String   @unique
@@ -129,6 +145,8 @@ model Doctor {
   firstName          String
   lastName           String
   specialty          String
+  phone              String?
+  imageUrl           String?
   bio                String             @default("")
   departmentId       String
   department         Department         @relation(fields: [departmentId], references: [id], onDelete: Restrict)
@@ -152,7 +170,9 @@ model Doctor {
 model Service {
   id              String        @id @default(cuid())
   name            String        @unique
+  nameAmharic     String?
   description     String
+  descriptionAmharic String?
   priceCents      Int           @default(0)
   durationMinutes Int           @default(30)
   imageUrl        String?
@@ -323,7 +343,7 @@ model AuditLog {
 model DentalVisit {
   id                    String   @id @default(cuid())
   patientId             String
-  patient               User     @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  patient               User     @relation("DentalVisitPatient", fields: [patientId], references: [id], onDelete: Restrict)
   appointmentId         String   @unique
   appointment           Appointment @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
   dentistId             String
@@ -374,6 +394,7 @@ model InvoiceItem {
   serviceId       String?
   service         Service? @relation(fields: [serviceId], references: [id], onDelete: SetNull)
   description     String
+  descriptionAmharic String?
   quantity        Int      @default(1)
   unitPriceCents  Int
   lineTotalCents  Int

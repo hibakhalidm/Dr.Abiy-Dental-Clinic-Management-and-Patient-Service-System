@@ -16,6 +16,7 @@ export async function GET(request: Request) {
       include: {
         patient: { select: { id: true, firstName: true, lastName: true, phone: true, email: true, patient: { select: { walkInPhone: true } } } },
         doctor: { include: { department: true } },
+        service: true,
         queueEntry: true,
       },
       orderBy: [{ doctor: { lastName: "asc" } }, { startsAt: "asc" }],

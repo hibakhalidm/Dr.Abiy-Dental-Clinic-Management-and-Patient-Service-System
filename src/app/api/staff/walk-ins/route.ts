@@ -22,34 +22,48 @@ export async function POST(request: Request) {
     const inputPhone = typeof body.phone === "string" ? body.phone.trim() : "";
     const phone = inputPhone.replace(/[\s-]/g, "");
     const slotId = typeof body.slotId === "string" ? body.slotId : "";
-    if (firstName.length < 2 || lastName.length < 2 || firstName.length > 60 || lastName.length > 60 || !slotId) throw new HttpError(400, "Enter the patient name and choose an available time.");
+    const serviceId = typeof body.serviceId === "string" ? body.serviceId : "";
+    if (firstName.length < 2 || lastName.length < 2 || firstName.length > 60 || lastName.length > 60 || !slotId || !serviceId) throw new HttpError(400, "Enter the patient name and choose a dental service and time.");
     if (phone && !/^\+?[0-9]{9,16}$/.test(phone)) throw new HttpError(400, "Enter a valid phone number.");
     const feeSetting = await prisma.systemSetting.findUnique({ where: { key: "appointmentFeesEnabled" } });
     const feesEnabled = feeSetting?.value === "true";
     if (feesEnabled && !process.env.CHAPA_SECRET_KEY) throw new HttpError(503, "Appointment fees are enabled, but Chapa is not configured on the server.");
     const generatedPassword = `walk-in-${randomBytes(24).toString("hex")}`;
     const passwordHash = await hashPassword(generatedPassword);
-    const bookingReference = reference("YK12-");
-    const merchantReference = reference("YK");
+    const bookingReference = reference("DABIY-");
+    const merchantReference = reference("DA");
     const created = await prisma.$transaction(async (tx) => {
       await releaseExpiredReservations(tx);
       const slot = await tx.appointmentSlot.findUnique({ where: { id: slotId }, include: { doctor: { include: { department: true } } } });
       if (!slot || !slot.doctor.active || !slot.doctor.department.active || slot.startsAt <= new Date() || localDateKey(slot.startsAt) !== localDateKey(new Date())) throw new HttpError(409, "Choose an available appointment time for today.");
-      if (feesEnabled && slot.doctor.consultationFeeCents < 100) throw new HttpError(409, "This doctor’s appointment fee is not configured.");
+      const service = await tx.service.findUnique({ where: { id: serviceId } });
+      if (!service?.active) throw new HttpError(409, "Choose a currently available clinic service.");
+      if (slot.endsAt.getTime() - slot.startsAt.getTime() < service.durationMinutes * 60_000) throw new HttpError(409, "This dentist’s time slot is shorter than the selected service.");
+      if (feesEnabled && service.priceCents < 100) throw new HttpError(409, "This service does not have an authorized online price.");
       let patient = phone ? await tx.user.findFirst({ where: { role: "PATIENT", OR: [{ phone }, { patient: { is: { walkInPhone: phone } } }] } }) : null;
       if (patient && !patient.active) throw new HttpError(409, "That phone number is linked to an inactive patient account.");
       if (!patient) {
-        const email = `walkin-${randomBytes(12).toString("hex")}@walkin.yekatit12.local`;
+        const email = `walkin-${randomBytes(12).toString("hex")}@walkin.drabiy.local`;
         patient = await tx.user.create({ data: { firstName, lastName, email, passwordHash, role: "PATIENT", active: true, patient: { create: { walkInPhone: phone || null } } } });
       }
       const reservation = await tx.appointmentSlot.updateMany({ where: { id: slot.id, bookedCount: { lt: slot.capacity } }, data: { bookedCount: { increment: 1 } } });
       if (!reservation.count) throw new HttpError(409, "That appointment time has just been booked.");
       const expiresAt = feesEnabled ? new Date(Date.now() + 15 * 60_000) : null;
       const appointment = await tx.appointment.create({
-        data: { bookingReference, patientId: patient.id, doctorId: slot.doctorId, slotId: slot.id, startsAt: slot.startsAt, endsAt: slot.endsAt, reason: "Walk-in registration", status: feesEnabled ? "PENDING_PAYMENT" : "CONFIRMED", paymentStatus: feesEnabled ? "PENDING" : "NOT_REQUIRED", reservationExpiresAt: expiresAt },
-        include: { doctor: { include: { department: true } }, patient: { select: { firstName: true, lastName: true } } },
+        data: { bookingReference, patientId: patient.id, doctorId: slot.doctorId, serviceId: service.id, slotId: slot.id, startsAt: slot.startsAt, endsAt: slot.endsAt, reason: "Walk-in registration", status: feesEnabled ? "PENDING_PAYMENT" : "CONFIRMED", paymentStatus: feesEnabled ? "PENDING" : "NOT_REQUIRED", reservationExpiresAt: expiresAt },
+        include: { doctor: { include: { department: true } }, service: true, patient: { select: { firstName: true, lastName: true } } },
       });
-      const payment = feesEnabled ? await tx.payment.create({ data: { appointmentId: appointment.id, amountCents: slot.doctor.consultationFeeCents, currency: "ETB", merchantReference, expiresAt } }) : null;
+      let payment = null;
+      if (feesEnabled) {
+        const invoice = await tx.invoice.create({
+          data: {
+            invoiceNumber: reference("DABIY-INV-"), patientId: patient.id, appointmentId: appointment.id, createdById: staff.id,
+            totalCents: service.priceCents, currency: "ETB", status: "UNPAID",
+            items: { create: { serviceId: service.id, description: service.name, descriptionAmharic: service.nameAmharic, quantity: 1, unitPriceCents: service.priceCents, lineTotalCents: service.priceCents } },
+          },
+        });
+        payment = await tx.payment.create({ data: { appointmentId: appointment.id, invoiceId: invoice.id, amountCents: service.priceCents, currency: "ETB", merchantReference, expiresAt } });
+      }
       await tx.auditLog.create({ data: { actorId: staff.id, action: "walk_in.created", targetType: "Appointment", targetId: appointment.id, metadata: { bookingReference, doctorId: slot.doctorId } } });
       return { appointment, payment };
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });

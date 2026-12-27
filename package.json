@@ -2,6 +2,9 @@
   "name": "dr-abiy-dental-clinic",
   "version": "1.0.0",
   "private": true,
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -17,6 +20,7 @@
     "pg:stop": "node scripts/local-postgres.mjs stop",
     "pg:status": "node scripts/local-postgres.mjs status",
     "chapa:configure": "node scripts/configure-chapa.mjs",
+    "chapa:configure:webhook": "node scripts/configure-chapa.mjs --webhook",
     "chapa:check": "node --env-file=.env scripts/check-chapa.mjs",
     "test": "vitest run"
   },

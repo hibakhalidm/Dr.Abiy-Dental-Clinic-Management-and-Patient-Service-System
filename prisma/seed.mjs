@@ -19,7 +19,7 @@ async function main() {
   }
   const departments = Object.fromEntries((await prisma.department.findMany({ where: { code: { in: codes } } })).map((department) => [department.code, department]));
 
-  const demoPassword = await bcrypt.hash("DrAbiyDemo!2026", 12);
+  const demoPassword = await bcrypt.hash(process.env.DEMO_PASSWORD || "DrAbiyDemo!2026", 12);
   const accounts = [
     { email: "patient@drabiy.demo", firstName: "Demo Patient", lastName: "One", role: "PATIENT", employeeId: null, title: null },
     { email: "reception@drabiy.demo", firstName: "Demo Reception", lastName: "Staff", role: "RECEPTIONIST", employeeId: "DEMO-RECEPTION", title: "Receptionist · demo" },

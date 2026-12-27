@@ -1,0 +1,4 @@
+.env
+app/config.local.php
+storage/*
+*.log

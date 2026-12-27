@@ -37,14 +37,26 @@ function ask(label, hidden = false) {
   });
 }
 
-const key = await ask("Chapa v2 test private key (hidden): ", true);
-if (!/^CHAPA_TEST_[A-Za-z0-9_-]+$/.test(key)) {
-  readline.close();
-  console.error("Expected a CHAPA_TEST_ private key. No changes were made.");
-  process.exit(1);
+const webhookMode = process.argv.includes("--webhook");
+let key = "";
+let webhookSecret = "";
+let publicUrl = "";
+if (webhookMode) {
+  webhookSecret = await ask("Webhook signing secret (hidden): ", true);
+  publicUrl = await ask("Public HTTPS app URL: ");
+  if (!webhookSecret || !publicUrl) {
+    readline.close();
+    console.error("Both the signing secret and HTTPS URL are required. No changes were made.");
+    process.exit(1);
+  }
+} else {
+  key = await ask("Chapa v2 test private key (hidden): ", true);
+  if (!/^CHAPA_TEST_[A-Za-z0-9_-]+$/.test(key)) {
+    readline.close();
+    console.error("Expected a CHAPA_TEST_ private key. No changes were made.");
+    process.exit(1);
+  }
 }
-const webhookSecret = await ask("Webhook signing secret (hidden, Enter to keep existing): ", true);
-const publicUrl = await ask("Public HTTPS app URL (Enter to keep existing): ");
 readline.close();
 if (publicUrl) {
   let url;
@@ -64,7 +76,7 @@ function setValue(name, value) {
   else lines.push(line);
   contents = lines.join("\n");
 }
-setValue("CHAPA_SECRET_KEY", key);
+if (key) setValue("CHAPA_SECRET_KEY", key);
 if (webhookSecret) setValue("CHAPA_WEBHOOK_SECRET", webhookSecret);
 if (publicUrl) setValue("APP_URL", new URL(publicUrl).origin);
 const temporary = envPath + "." + randomBytes(8).toString("hex") + ".tmp";

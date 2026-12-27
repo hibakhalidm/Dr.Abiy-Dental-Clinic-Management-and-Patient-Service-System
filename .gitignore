@@ -9,3 +9,6 @@ prisma/dev.db
 *.tsbuildinfo
 .DS_Store
 .local/
+.vercel
+php-app/app/config.local.php
+legacy-nextjs/app/config.local.php

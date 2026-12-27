@@ -8,9 +8,9 @@ import { Brand } from "@/components/PortalShell";
 import { dashboardPath } from "@/lib/roles";
 import { LanguageSwitcher, LocalizedContent } from "@/components/LanguageProvider";
 
-type AuthFormProps = { mode: "login" | "register" };
+type AuthFormProps = { mode: "login" | "register"; showDemoAccounts?: boolean };
 
-export function AuthForm({ mode }: AuthFormProps) {
+export function AuthForm({ mode, showDemoAccounts = false }: AuthFormProps) {
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -48,7 +48,7 @@ export function AuthForm({ mode }: AuthFormProps) {
         {error && <div className="form-error" role="alert">{error}</div>}
         <button className="button" style={{ width: "100%", marginTop: 4 }} disabled={pending}>{isRegister ? <UserRoundPlus size={15} /> : <LockKeyhole size={15} />}{pending ? "Please wait…" : isRegister ? "Create patient account" : "Sign in"}<ArrowRight size={14} /></button>
       </form>
-      {isRegister ? <div className="auth-switch">Already have an account? <Link href="/login">Sign in</Link></div> : <><div className="auth-switch" style={{ textAlign: "right", marginTop: 10 }}><Link href="/forgot-password">Forgot password?</Link></div><div className="demo-box"><strong>Demonstration accounts</strong><br />Patient: patient@drabiy.demo · Reception: reception@drabiy.demo<br />Dentist: dentist@drabiy.demo · Cashier: cashier@drabiy.demo · Admin: admin@drabiy.demo<br />Password for all demo accounts: <strong>DrAbiyDemo!2026</strong></div><div className="auth-switch">New to the portal? <Link href="/register">Create a patient account</Link></div></>}
+      {isRegister ? <div className="auth-switch">Already have an account? <Link href="/login">Sign in</Link></div> : <><div className="auth-switch" style={{ textAlign: "right", marginTop: 10 }}><Link href="/forgot-password">Forgot password?</Link></div>{showDemoAccounts && <div className="demo-box"><strong>Demonstration accounts</strong><br />Patient: patient@drabiy.demo · Reception: reception@drabiy.demo<br />Dentist: dentist@drabiy.demo · Cashier: cashier@drabiy.demo · Admin: admin@drabiy.demo<br />Password for all demo accounts: <strong>DrAbiyDemo!2026</strong></div>}<div className="auth-switch">New to the portal? <Link href="/register">Create a patient account</Link></div></>}
     </section>
   </div></main></LocalizedContent>;
 }
